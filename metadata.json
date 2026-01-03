@@ -1,0 +1,7 @@
+{
+  "name": "LazyCal",
+  "description": "A minimalist, AI-powered calorie tracker. Snap a photo of your meal or a barcode to log calories instantly using Gemini AI.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
