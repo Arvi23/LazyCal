@@ -59,4 +59,5 @@ export enum AppView {
   SCAN_MEAL = 'SCAN_MEAL',
   SCAN_BARCODE = 'SCAN_BARCODE',
   SETTINGS = 'SETTINGS',
+  TEXT_INPUT = 'TEXT_INPUT',
 }
