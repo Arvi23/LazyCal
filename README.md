@@ -1,13 +1,18 @@
 <div align="center">
   <h1>🌟 LazyCal</h1>
-  <p>A smart, AI-powered scheduling and calendar application wrapped beautifully for Android.</p>
+  <p>A personal, AI-powered calorie and weight tracking app built to be used with your own API key. Avoid bloated paywalls and effortlessly track your nutrition your way.</p>
 </div>
 
 ## ✨ Features
-- **AI-Powered:** Integrates with Gemini AI to intelligently understand and manage your routines.
+- **Bring Your Own Key (BYOK):** Completely free to use with your own personal Gemini API key, completely avoiding expensive subscriptions and ads.
+- **Versatile Calorie Tracking:** 
+  - 📸 Take a photo of your meal directly
+  - 🖼️ Upload an existing photo of your meal
+  - 🤳 Scan a meal's QR code
+  - ✍️ Describe your meal using standard text
+- **Smart Calorie Calculator:** Quickly calculate your specific targeted goals (weight loss/gain, maintenance, BMI) by simply inserting your details (age, weight, height).
 - **Cross-Platform Foundation:** Built with React & Vite for lightning-fast web performance.
 - **Native Android App:** Wrapped with Capacitor, giving you a real native APK that you can install directly on your phone.
-
 ## 🚀 Getting Started Locally
 
 ### Prerequisites
