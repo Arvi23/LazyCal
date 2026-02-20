@@ -1,20 +1,54 @@
 <div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+  <h1>🌟 LazyCal</h1>
+  <p>A smart, AI-powered scheduling and calendar application wrapped beautifully for Android.</p>
 </div>
 
-# Run and deploy your AI Studio app
+## ✨ Features
+- **AI-Powered:** Integrates with Gemini AI to intelligently understand and manage your routines.
+- **Cross-Platform Foundation:** Built with React & Vite for lightning-fast web performance.
+- **Native Android App:** Wrapped with Capacitor, giving you a real native APK that you can install directly on your phone.
 
-This contains everything you need to run your app locally.
+## 🚀 Getting Started Locally
 
-View your app in AI Studio: https://ai.studio/apps/drive/1-qXDRz6HCaR0xHK2XOHduWwGaNcit_NQ
+### Prerequisites
+- [Node.js](https://nodejs.org/) installed
+- [Android Studio](https://developer.android.com/studio) (if you want to build the Android APK)
 
-## Run Locally
+### Installation
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Arvi23/LazyCal.git
+   ```
+2. Navigate into the directory and install dependencies:
+   ```bash
+   cd LazyCal
+   npm install
+   ```
+3. **Environment Variables**: Create a `.env.local` file in the root directory and add your API keys (e.g., Gemini API key).
 
-**Prerequisites:**  Node.js
+## 🛠️ Building the Android App (The Easy Way)
 
+We have included a highly automated PowerShell script to make building the Android APK completely painless! You don't need to fight with Android Studio file locks or Path variables. 
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Just run this from your terminal:
+
+```powershell
+.\build.ps1
+```
+
+**What `build.ps1` does automatically for you:**
+1. 🔍 Auto-discovers your Java/Android Studio installation setup.
+2. 📦 Runs `npm install` and compiles your frontend (`npm run build`).
+3. 🔄 Syncs your compiled web assets to the native Android project via Capacitor.
+4. 🧠 Intelligently checks if Android Studio is open (and launches it if needed).
+5. ⚙️ Compiles your `debug.apk` in the background using Gradle.
+6. 📂 Opens the output folder automatically so you can immediately grab your new APK!
+
+## 💻 Web Development
+To run the web version locally in your browser with hot-reloading:
+```bash
+npm run dev
+```
+
+---
+*Built with ❤️ utilizing React, Vite, Capacitor, and Tailwind CSS.*
