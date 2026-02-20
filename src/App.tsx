@@ -9,6 +9,8 @@ import { analyzeMealImage, analyzeMealText, readBarcodeFromImage } from './servi
 import { fetchProductByBarcode } from './services/foodService';
 import { calculateMacros } from './services/calculatorService';
 
+import { AdMob, AdMobInitializationOptions } from '@capacitor-community/admob';
+import { getCreditBalance, deductCredit, addCredits } from './services/creditService';
 
 const DEFAULT_GOALS: MacroGoals = {
   calories: 2000,
@@ -23,9 +25,22 @@ function App() {
   const [goals, setGoals] = useState<MacroGoals>(DEFAULT_GOALS);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [apiKey, setApiKey] = useState<string>("");
+  const [credits, setCredits] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadingMessage, setLoadingMessage] = useState<string>("Analyzing...");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Initialize Credits
+    setCredits(getCreditBalance());
+
+    // Initialize AdMob
+    AdMob.initialize({
+      requestTrackingAuthorization: true,
+      testingDevices: ['YOUR_TEST_DEVICE_ID'], // TODO: Add real device ID for testing if needed
+      initializeForTesting: true,
+    }).catch(err => console.error("AdMob Init Failed", err));
+  }, []);
 
   // --- SWIPE HANDLERS ---
   const [touchStart, setTouchStart] = useState<{ x: number, y: number } | null>(null);
@@ -90,8 +105,45 @@ function App() {
   const [stagingProduct, setStagingProduct] = useState<MealAnalysisResult | null>(null);
   const [manualQuantity, setManualQuantity] = useState<number>(100);
   const [selectedCategory, setSelectedCategory] = useState<FoodLogItem['category']>('snack');
-  const [showToast, setShowToast] = useState<string | null>(null);
-  const [editingLog, setEditingLog] = useState<FoodLogItem | null>(null);
+  // --- Credit Logic ---
+  const [showAdModal, setShowAdModal] = useState<boolean>(false);
+
+  const attemptAction = (action: () => void) => {
+    // If user has API Key, they bypass credit system
+    if (apiKey || (typeof process !== 'undefined' && process.env && process.env.API_KEY)) {
+      action();
+      return;
+    }
+
+    // Check credits
+    if (credits > 0) {
+      if (deductCredit()) {
+        setCredits(getCreditBalance()); // Update UI
+        action();
+      }
+    } else {
+      setShowAdModal(true);
+    }
+  };
+
+  const handleWatchAd = async () => {
+    try {
+      // Reward Ad Logic
+      await AdMob.prepareRewardVideoAd({
+        adId: 'ca-app-pub-3940256099942544/5224354917', // Test ID
+      });
+      const rewardItem = await AdMob.showRewardVideoAd();
+
+      // On Success
+      addCredits(5);
+      setCredits(getCreditBalance());
+      setShowAdModal(false);
+      alert("You earned 5 credits!");
+    } catch (e) {
+      console.error("Ad Failed", e);
+      alert("Ad failed to load. Please try again.");
+    }
+  };
 
   // --- Media Selection State ---
   const [showMediaSelector, setShowMediaSelector] = useState<boolean>(false);
@@ -454,28 +506,31 @@ function App() {
   };
 
   const handleBarcodeProcessing = async (file: File) => {
-    setIsLoading(true);
-    setLoadingMessage("Analyzing barcode with Gemini...");
-    setError(null);
-    try {
-      const barcode = await readBarcodeFromImage(file);
-      if (!barcode) throw new Error("Gemini could not find a barcode in this image.");
+    attemptAction(async () => {
+      setIsLoading(true);
+      setLoadingMessage("Analyzing barcode with Gemini...");
+      setError(null);
+      try {
+        const barcode = await readBarcodeFromImage(file);
+        if (!barcode) throw new Error("Gemini could not find a barcode in this image.");
 
-      setLoadingMessage(`Found Barcode: ${barcode}. Looking up...`);
-      const product = await fetchProductByBarcode(barcode);
-      if (!product) throw new Error(`Product not found for barcode: ${barcode}`);
+        setLoadingMessage(`Found Barcode: ${barcode}. Looking up...`);
+        const product = await fetchProductByBarcode(barcode);
+        if (!product) throw new Error(`Product not found for barcode: ${barcode}`);
 
-      setStagingProduct(product);
-      setManualQuantity(product.weightGrams);
-      setView(AppView.SCAN_BARCODE); // Re-use this view for the result
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || "Failed to process barcode.");
-      setStagingImage(null);
-    } finally {
-      setIsLoading(false);
-    }
+        setStagingProduct(product);
+        setManualQuantity(product.weightGrams);
+        setView(AppView.SCAN_BARCODE); // Re-use this view for the result
+      } catch (err: any) {
+        console.error(err);
+        setError(err.message || "Failed to process barcode.");
+        setStagingImage(null);
+      } finally {
+        setIsLoading(false);
+      }
+    });
   };
+
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -521,18 +576,21 @@ function App() {
 
   const executeMealAnalysis = async () => {
     if (!stagingImage) return;
-    setIsLoading(true);
-    setLoadingMessage("Analyzing meal with AI...");
-    setError(null);
-    try {
-      const result = await analyzeMealImage(stagingImage, mealContext);
-      addLog(result, 'meal');
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message || "Could not analyze meal. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+
+    attemptAction(async () => {
+      setIsLoading(true);
+      setLoadingMessage("Analyzing meal with AI...");
+      setError(null);
+      try {
+        const result = await analyzeMealImage(stagingImage, mealContext);
+        addLog(result, 'meal');
+      } catch (err: any) {
+        console.error(err);
+        setError(err.message || "Could not analyze meal. Please try again.");
+      } finally {
+        setIsLoading(false);
+      }
+    });
   };
 
 
@@ -719,6 +777,29 @@ function App() {
         </div>
       )}
 
+      {showAdModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-800 p-6 shadow-2xl animate-slide-up border-t-4 border-amber-500">
+            <div className="flex justify-center mb-4">
+              <div className="w-16 h-16 bg-amber-900/40 rounded-full flex items-center justify-center">
+                <span className="text-3xl">⚡</span>
+              </div>
+            </div>
+            <h3 className="text-lg font-bold text-center text-white mb-2">Out of Credits</h3>
+            <p className="text-sm text-center text-slate-400 mb-6">You've used all your free AI analyzes for now. Watch a short video to refill your battery!</p>
+            <div className="flex flex-col gap-3">
+              <button onClick={handleWatchAd} className="w-full bg-amber-600 hover:bg-amber-700 text-white py-3 rounded-lg font-bold shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
+                </svg>
+                Watch Video (+5 Credits)
+              </button>
+              <button onClick={() => setShowAdModal(false)} className="w-full py-3 text-slate-500 font-medium hover:text-white">Maybe Later</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showTextLogger && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-800 p-6 shadow-2xl animate-slide-up">
@@ -739,12 +820,20 @@ function App() {
           <div className="max-w-md mx-auto px-4 py-3 flex justify-between items-center relative">
 
             {/* LEFT: Settings Icon */}
-            <button onClick={() => setView(view === AppView.SETTINGS ? AppView.DASHBOARD : AppView.SETTINGS)} className="p-2 rounded-full hover:bg-slate-800 transition text-slate-400 z-20">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
+            <div className="flex items-center gap-3 z-20">
+              <button onClick={() => setView(view === AppView.SETTINGS ? AppView.DASHBOARD : AppView.SETTINGS)} className="p-2 rounded-full hover:bg-slate-800 transition text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </button>
+              {/* Credit Counter */}
+              {!apiKey && (
+                <div className="flex items-center gap-1 bg-amber-900/30 px-2 py-1 rounded-lg border border-amber-800">
+                  <span className="text-sm font-bold text-amber-400">⚡ {credits}</span>
+                </div>
+              )}
+            </div>
 
             {/* CENTER: Date Display (Clickable) */}
             <div className="absolute inset-0 flex justify-center items-center pointer-events-none">
